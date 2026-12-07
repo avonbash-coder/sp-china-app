@@ -27,10 +27,7 @@ jobs:
       - name: Configure Android SDK and permissions
         run: |
           sed -i 's/<application/    <uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.CAMERA"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 34/' android/app/build.gradle
-          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle
-          sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 34/' android/app/build.gradle
-          sed -i '/project.evaluationDependsOn/i \    afterEvaluate { project -> if (project.hasProperty("android")) { project.android { compileSdkVersion 34 } } }' android/build.gradle
+          sed -i '/project.evaluationDependsOn/i \    if (project.name != "app") { project.ext.flutter = [compileSdkVersion: 34, minSdkVersion: 23, targetSdkVersion: 34, ndkVersion: "25.1.8937393"] }' android/build.gradle
 
       - name: Get dependencies
         run: flutter pub get
