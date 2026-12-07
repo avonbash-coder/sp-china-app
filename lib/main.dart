@@ -505,7 +505,7 @@ _usdCalcCtrl.text = (rub / _usdRate).toStringAsFixed(2);
 ),
 const SizedBox(width: 8),
 Expanded(
-child: _calcBox('Доллар ($)', _usdCalcCtrl, (v) {
+child: _calcBox('Доллар (\$)', _usdCalcCtrl, (v) {
 final rub = v * _usdRate;
 _rubCalcCtrl.text = rub.toStringAsFixed(2);
 _cnyCalcCtrl.text = (rub / _cnyRate).toStringAsFixed(2);
