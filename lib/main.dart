@@ -46,125 +46,122 @@ class MainShellScreen extends StatefulWidget {
   const MainShellScreen({super.key});
 
   @override
-  State<MainShellScreen> createState() => _MainShellScreenState();
+  State<MainShellScreen> createState() => MainShellScreenState();
 }
 
-class _MainShellScreenState extends State<MainShellScreen> {
-  int _tabIndex = 0;
-  bool _isClientMode = false;
-  bool _isLoading = true;
+class MainShellScreenState extends State<MainShellScreen> {
+  int tabIndex = 0;
+  bool isClientMode = false;
+  bool isLoading = true;
 
-  // Курсы и настройки
-  double _cnyRate = 13.1767;
-  double _usdRate = 90.91;
-  double _kztRate = 0.185;
-  String _rshbUrl = 'https://rshb.ru';
-  double _chinaKzRateKzt = 1850;
-  double _defaultCommPct = 15;
-  double _minCommRub = 50;
-  double _lastClientCalcRub = 0.0;
+  double cnyRate = 13.1767;
+  double usdRate = 90.91;
+  double kztRate = 0.185;
+  String rshbUrl = 'https://rshb.ru';
+  double chinaKzRateKzt = 1850;
+  double defaultCommPct = 15;
+  double minCommRub = 50;
+  double lastClientCalcRub = 0.0;
 
-  // Калькулятор 4 валют
-  final _rubCalcCtrl = TextEditingController(text: '1000');
-  final _cnyCalcCtrl = TextEditingController();
-  final _usdCalcCtrl = TextEditingController();
-  final _kztCalcCtrl = TextEditingController();
-  final _searchCtrl = TextEditingController();
+  final rubCalcCtrl = TextEditingController(text: '1000');
+  final cnyCalcCtrl = TextEditingController();
+  final usdCalcCtrl = TextEditingController();
+  final kztCalcCtrl = TextEditingController();
+  final searchCtrl = TextEditingController();
+  final packRubCtrl = TextEditingController(text: '50');
 
-  // Данные из облака Supabase
-  List<Map<String, dynamic>> _clients = [];
-  List<Map<String, dynamic>> _purchases = [];
-  List<Map<String, dynamic>> _orders = [];
+  List<Map<String, dynamic>> clients = [];
+  List<Map<String, dynamic>> purchases = [];
+  List<Map<String, dynamic>> orders = [];
 
-  // Состояние разделов Закупки и Счета
-  Map<String, dynamic>? _openedPurchase;
-  String? _billPurchaseId;
-  String? _billClientId;
-  final _packRubCtrl = TextEditingController(text: '50');
+  Map<String, dynamic>? openedPurchase;
+  String? billPurchaseId;
+  String? billClientId;
 
   @override
   void initState() {
     super.initState();
-    _recalcFromRub(1000);
-    _loadAllData();
+    recalcFromRub(1000);
+    loadAllData();
   }
 
-  Future<void> _loadAllData() async {
-    setState(() => _isLoading = true);
+  Future<void> loadAllData() async {
+    setState(() => isLoading = true);
     try {
       final settings = await SupabaseService.getSettings();
       final archive = await SupabaseService.getRatesArchive();
-      final clients = await SupabaseService.getClients();
-      final purchases = await SupabaseService.getPurchases();
-      final orders = await SupabaseService.getOrderItems();
+      final loadedClients = await SupabaseService.getClients();
+      final loadedPurchases = await SupabaseService.getPurchases();
+      final loadedOrders = await SupabaseService.getOrderItems();
 
       if (!mounted) return;
       setState(() {
-        _rshbUrl = settings['rshb_url']?.toString() ?? _rshbUrl;
-        _chinaKzRateKzt = ((settings['china_kz_rate_kzt'] ?? 1850) as num).toDouble();
-        _defaultCommPct = ((settings['default_commission_pct'] ?? 15) as num).toDouble();
-        _minCommRub = ((settings['min_commission_rub'] ?? 50) as num).toDouble();
+        rshbUrl = settings['rshb_url']?.toString() ?? rshbUrl;
+        chinaKzRateKzt = ((settings['china_kz_rate_kzt'] ?? 1850) as num).toDouble();
+        defaultCommPct = ((settings['default_commission_pct'] ?? 15) as num).toDouble();
+        minCommRub = ((settings['min_commission_rub'] ?? 50) as num).toDouble();
 
         if (archive.isNotEmpty) {
-          _cnyRate = ((archive.first['cny_rub'] ?? _cnyRate) as num).toDouble();
-          _usdRate = ((archive.first['usd_rub'] ?? _usdRate) as num).toDouble();
-          _kztRate = ((archive.first['kzt_rub'] ?? _kztRate) as num).toDouble();
+          cnyRate = ((archive.first['cny_rub'] ?? cnyRate) as num).toDouble();
+          usdRate = ((archive.first['usd_rub'] ?? usdRate) as num).toDouble();
+          kztRate = ((archive.first['kzt_rub'] ?? kztRate) as num).toDouble();
         }
 
-        _clients = clients;
-        _purchases = purchases;
-        _orders = orders;
+        clients = loadedClients;
+        purchases = loadedPurchases;
+        orders = loadedOrders;
 
-        if (_openedPurchase != null) {
-          _openedPurchase = _purchases.firstWhere(
-            (p) => p['id'] == _openedPurchase!['id'],
-            orElse: () => _purchases.isNotEmpty ? _purchases.first : {},
+        if (openedPurchase != null) {
+          openedPurchase = purchases.firstWhere(
+            (p) => p['id'] == openedPurchase!['id'],
+            orElse: () => purchases.isNotEmpty ? purchases.first : {},
           );
-          if (_openedPurchase!.isEmpty) _openedPurchase = null;
+          if (openedPurchase!.isEmpty) openedPurchase = null;
         }
-        _billPurchaseId ??= _purchases.isNotEmpty ? _purchases.first['id'].toString() : null;
-        _billClientId ??= _clients.isNotEmpty ? _clients.first['id'].toString() : null;
-        _recalcFromRub(double.tryParse(_rubCalcCtrl.text.replaceAll(',', '.')) ?? 1000);
+        billPurchaseId ??= purchases.isNotEmpty ? purchases.first['id'].toString() : null;
+        billClientId ??= clients.isNotEmpty ? clients.first['id'].toString() : null;
+        recalcFromRub(double.tryParse(rubCalcCtrl.text.replaceAll(',', '.')) ?? 1000);
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Load error: $e');
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
-  void _recalcFromRub(double rub) {
-    _cnyCalcCtrl.text = (rub / _cnyRate).toStringAsFixed(2);
-    _usdCalcCtrl.text = (rub / _usdRate).toStringAsFixed(2);
-    _kztCalcCtrl.text = (rub / _kztRate).toStringAsFixed(2);
+  void recalcFromRub(double rub) {
+    cnyCalcCtrl.text = (rub / cnyRate).toStringAsFixed(2);
+    usdCalcCtrl.text = (rub / usdRate).toStringAsFixed(2);
+    kztCalcCtrl.text = (rub / kztRate).toStringAsFixed(2);
   }
 
-  void _openOrderModal([Map<String, dynamic>? item]) {
+  void openOrderModal([Map<String, dynamic>? item]) {
     showDialog(
       context: context,
-      builder: (_) => OrderFormModal(
-        purchases: _purchases,
-        clients: _clients,
-        cnyRate: _cnyRate,
+      builder: (ctx) => OrderFormModal(
+        purchases: purchases,
+        clients: clients,
+        cnyRate: cnyRate,
         existingItem: item,
-        onSaved: _loadAllData,
+        onSaved: loadAllData,
       ),
     );
   }
 
-  void _openRshbBrowser() {
+  void openRshbBrowser() {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => RshbWebviewModal(
-          url: _rshbUrl,
-          currentCny: _cnyRate,
-          currentUsd: _usdRate,
-          currentKzt: _kztRate,
+        builder: (ctx) => RshbWebviewModal(
+          url: rshbUrl,
+          currentCny: cnyRate,
+          currentUsd: usdRate,
+          currentKzt: kztRate,
           onApplyRates: (cny, usd, kzt) async {
             setState(() {
-              _cnyRate = cny;
-              _usdRate = usd;
-              _kztRate = kzt;
-              _recalcFromRub(double.tryParse(_rubCalcCtrl.text.replaceAll(',', '.')) ?? 1000);
+              cnyRate = cny;
+              usdRate = usd;
+              kztRate = kzt;
+              recalcFromRub(double.tryParse(rubCalcCtrl.text.replaceAll(',', '.')) ?? 1000);
             });
             await SupabaseService.saveRateSnapshot(cny: cny, usd: usd, kzt: kzt);
           },
@@ -173,11 +170,11 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
-  void _editSingleRate(String title, double currentVal, Function(double) onSave) {
+  void editSingleRate(String title, double currentVal, Function(double) onSave) {
     final ctrl = TextEditingController(text: currentVal.toString());
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         backgroundColor: AppConfig.cardDark,
         title: Text('Курс $title', style: const TextStyle(color: Colors.white, fontSize: 16)),
         content: TextField(
@@ -192,14 +189,14 @@ class _MainShellScreenState extends State<MainShellScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppConfig.gradStart),
             onPressed: () async {
               final v = double.tryParse(ctrl.text.replaceAll(',', '.')) ?? currentVal;
               onSave(v);
-              Navigator.pop(context);
-              await SupabaseService.saveRateSnapshot(cny: _cnyRate, usd: _usdRate, kzt: _kztRate);
+              Navigator.pop(ctx);
+              await SupabaseService.saveRateSnapshot(cny: cnyRate, usd: usdRate, kzt: kztRate);
             },
             child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
           ),
@@ -213,19 +210,19 @@ class _MainShellScreenState extends State<MainShellScreen> {
     return Scaffold(
       backgroundColor: AppConfig.bgDark,
       body: SafeArea(
-        child: _isLoading
+        child: isLoading
             ? const Center(child: CircularProgressIndicator(color: AppConfig.gradStart))
             : RefreshIndicator(
                 color: AppConfig.gradStart,
-                onRefresh: _loadAllData,
+                onRefresh: loadAllData,
                 child: IndexedStack(
-                  index: _tabIndex,
+                  index: tabIndex,
                   children: [
-                    _buildHomeTab(),
-                    _buildPurchasesTab(),
-                    _buildClientsTab(),
-                    _buildBillsTab(),
-                    _buildMoreTab(),
+                    buildHomeTab(),
+                    buildPurchasesTab(),
+                    buildClientsTab(),
+                    buildBillsTab(),
+                    buildMoreTab(),
                   ],
                 ),
               ),
@@ -239,10 +236,10 @@ class _MainShellScreenState extends State<MainShellScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _navBtn(0, Icons.home_rounded, 'Главная'),
-            _navBtn(1, Icons.inventory_2_outlined, 'Закупки'),
+            navBtn(0, Icons.home_rounded, 'Главная'),
+            navBtn(1, Icons.inventory_2_outlined, 'Закупки'),
             GestureDetector(
-              onTap: () => _openOrderModal(),
+              onTap: () => openOrderModal(),
               child: Container(
                 width: 48,
                 height: 48,
@@ -253,19 +250,19 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 child: const Icon(Icons.add, color: Colors.white, size: 28),
               ),
             ),
-            _navBtn(2, Icons.people_outline, 'Клиенты'),
-            _navBtn(3, Icons.receipt_long_outlined, 'Счета'),
-            _navBtn(4, Icons.grid_view_rounded, 'Ещё'),
+            navBtn(2, Icons.people_outline, 'Клиенты'),
+            navBtn(3, Icons.receipt_long_outlined, 'Счета'),
+            navBtn(4, Icons.grid_view_rounded, 'Ещё'),
           ],
         ),
       ),
     );
   }
 
-  Widget _navBtn(int index, IconData icon, String label) {
-    final active = _tabIndex == index;
+  Widget navBtn(int index, IconData icon, String label) {
+    final active = tabIndex == index;
     return GestureDetector(
-      onTap: () => setState(() => _tabIndex = index),
+      onTap: () => setState(() => tabIndex = index),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -284,20 +281,19 @@ class _MainShellScreenState extends State<MainShellScreen> {
     );
   }
 
-  // ==================== 1. ГЛАВНАЯ ====================
-  Widget _buildHomeTab() {
-    final q = _searchCtrl.text.trim().toLowerCase();
+  Widget buildHomeTab() {
+    final q = searchCtrl.text.trim().toLowerCase();
     final filteredOrders = q.isEmpty
-        ? _orders
-        : _orders.where((o) {
+        ? orders
+        : orders.where((o) {
             final t = (o['title_ru'] ?? '').toString().toLowerCase();
-final tr = (o['china_track'] ?? '').toString().toLowerCase();
-return t.contains(q) || tr.contains(q);
-}).toList();
-return ListView(
-padding: const EdgeInsets.all(14),
-children: [
-// Градиентная шапка
+            final tr = (o['china_track'] ?? '').toString().toLowerCase();
+            return t.contains(q) || tr.contains(q);
+          }).toList();
+
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
 Container(
 padding: const EdgeInsets.all(16),
 decoration: BoxDecoration(
@@ -315,7 +311,7 @@ const Text(
 style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
 ),
 GestureDetector(
-onTap: () => setState(() => _isClientMode = !_isClientMode),
+onTap: () => setState(() => isClientMode = !isClientMode),
 child: Container(
 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
 decoration: BoxDecoration(
@@ -323,7 +319,7 @@ color: Colors.black.withOpacity(0.28),
 borderRadius: BorderRadius.circular(20),
 ),
 child: Text(
-_isClientMode ? 'Режим: Клиент' : 'Организатор · Стерлитамак',
+isClientMode ? 'Режим: Клиент' : 'Организатор · Стерлитамак',
 style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
 ),
 ),
@@ -333,7 +329,7 @@ style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight
 const SizedBox(height: 12),
 TextField(
 controller: searchCtrl,
-onChanged: () => setState(() {}),
+onChanged: (val) => setState(() {}),
 style: const TextStyle(color: Colors.white, fontSize: 13),
 decoration: InputDecoration(
 hintText: 'Поиск по товару, клиенту, трек-номеру...',
@@ -352,10 +348,9 @@ borderSide: BorderSide.none,
 ),
 ),
 const SizedBox(height: 12),
-// Кнопка + Новый заказ из Pinduoduo
-if (!_isClientMode)
+if (!isClientMode)
 InkWell(
-onTap: () => _openOrderModal(),
+onTap: () => openOrderModal(),
 borderRadius: BorderRadius.circular(14),
 child: Container(
 padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
@@ -377,27 +372,25 @@ style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)
 ),
 ),
 const SizedBox(height: 12),
-// 3 карточки курсов валют
 Row(
 children: [
-_rateCard('CNY / RUB', _cnyRate, (v) => setState(() {
-_cnyRate = v;
-_recalcFromRub(double.tryParse(_rubCalcCtrl.text) ?? 1000);
+rateCard('CNY / RUB', cnyRate, (v) => setState(() {
+cnyRate = v;
+recalcFromRub(double.tryParse(rubCalcCtrl.text) ?? 1000);
 })),
 const SizedBox(width: 8),
-_rateCard('USD / RUB', _usdRate, (v) => setState(() {
-_usdRate = v;
-_recalcFromRub(double.tryParse(_rubCalcCtrl.text) ?? 1000);
+rateCard('USD / RUB', usdRate, (v) => setState(() {
+usdRate = v;
+recalcFromRub(double.tryParse(rubCalcCtrl.text) ?? 1000);
 })),
 const SizedBox(width: 8),
-_rateCard('KZT / RUB', _kztRate, (v) => setState(() {
-_kztRate = v;
-_recalcFromRub(double.tryParse(_rubCalcCtrl.text) ?? 1000);
+rateCard('KZT / RUB', kztRate, (v) => setState(() {
+kztRate = v;
+recalcFromRub(double.tryParse(rubCalcCtrl.text) ?? 1000);
 })),
 ],
 ),
 const SizedBox(height: 8),
-// Редактируемая ссылка на РСХБ
 Container(
 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
 decoration: BoxDecoration(
@@ -409,7 +402,7 @@ child: Row(
 children: [
 Expanded(
 child: GestureDetector(
-onTap: _openRshbBrowser,
+onTap: openRshbBrowser,
 child: const Row(
 children: [
 Icon(Icons.account_balance_outlined, color: AppConfig.gradStart, size: 18),
@@ -432,7 +425,7 @@ onPressed: () {
 final urlCtrl = TextEditingController(text: rshbUrl);
 showDialog(
 context: context,
-builder: () => AlertDialog(
+builder: (ctx) => AlertDialog(
 backgroundColor: AppConfig.cardDark,
 title: const Text('Ссылка на курсы РСХБ', style: TextStyle(color: Colors.white, fontSize: 15)),
 content: TextField(
@@ -441,13 +434,13 @@ style: const TextStyle(color: Colors.white, fontSize: 12),
 decoration: InputDecoration(filled: true, fillColor: AppConfig.fieldDark),
 ),
 actions: [
-TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
 ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: AppConfig.gradStart),
 onPressed: () async {
-setState(() => _rshbUrl = urlCtrl.text.trim());
-Navigator.pop(context);
-await SupabaseService.updateSettings({'rshb_url': _rshbUrl});
+setState(() => rshbUrl = urlCtrl.text.trim());
+Navigator.pop(ctx);
+await SupabaseService.updateSettings({'rshb_url': rshbUrl});
 },
 child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
 ),
@@ -460,7 +453,6 @@ child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
 ),
 ),
 const SizedBox(height: 12),
-// Калькулятор 4 валют
 Container(
 padding: const EdgeInsets.all(12),
 decoration: BoxDecoration(
@@ -477,17 +469,17 @@ const SizedBox(height: 8),
 Row(
 children: [
 Expanded(
-child: _calcBox('Рубль (₽)', _rubCalcCtrl, (v) {
-_recalcFromRub(v);
+child: calcBox('Рубль (₽)', rubCalcCtrl, (v) {
+recalcFromRub(v);
 }),
 ),
 const SizedBox(width: 8),
 Expanded(
-child: _calcBox('Юань (¥)', _cnyCalcCtrl, (v) {
-final rub = v * _cnyRate;
-_rubCalcCtrl.text = rub.toStringAsFixed(2);
-_usdCalcCtrl.text = (rub / _usdRate).toStringAsFixed(2);
-_kztCalcCtrl.text = (rub / _kztRate).toStringAsFixed(2);
+child: calcBox('Юань (¥)', cnyCalcCtrl, (v) {
+final rub = v * cnyRate;
+rubCalcCtrl.text = rub.toStringAsFixed(2);
+usdCalcCtrl.text = (rub / usdRate).toStringAsFixed(2);
+kztCalcCtrl.text = (rub / kztRate).toStringAsFixed(2);
 }),
 ),
 ],
@@ -496,20 +488,20 @@ const SizedBox(height: 8),
 Row(
 children: [
 Expanded(
-child: _calcBox('Тенге (₸)', _kztCalcCtrl, (v) {
-final rub = v * _kztRate;
-_rubCalcCtrl.text = rub.toStringAsFixed(2);
-_cnyCalcCtrl.text = (rub / _cnyRate).toStringAsFixed(2);
-_usdCalcCtrl.text = (rub / _usdRate).toStringAsFixed(2);
+child: calcBox('Тенге (₸)', kztCalcCtrl, (v) {
+final rub = v * kztRate;
+rubCalcCtrl.text = rub.toStringAsFixed(2);
+cnyCalcCtrl.text = (rub / cnyRate).toStringAsFixed(2);
+usdCalcCtrl.text = (rub / usdRate).toStringAsFixed(2);
 }),
 ),
 const SizedBox(width: 8),
 Expanded(
-child: _calcBox('Доллар (\$)', _usdCalcCtrl, (v) {
-final rub = v * _usdRate;
-_rubCalcCtrl.text = rub.toStringAsFixed(2);
-_cnyCalcCtrl.text = (rub / _cnyRate).toStringAsFixed(2);
-_kztCalcCtrl.text = (rub / _kztRate).toStringAsFixed(2);
+child: calcBox('Доллар (USD)', usdCalcCtrl, (v) {
+final rub = v * usdRate;
+rubCalcCtrl.text = rub.toStringAsFixed(2);
+cnyCalcCtrl.text = (rub / cnyRate).toStringAsFixed(2);
+kztCalcCtrl.text = (rub / kztRate).toStringAsFixed(2);
 }),
 ),
 ],
@@ -518,18 +510,17 @@ _kztCalcCtrl.text = (rub / _kztRate).toStringAsFixed(2);
 ),
 ),
 const SizedBox(height: 12),
-// Кнопка модального окна быстрого расчёта для клиента
 InkWell(
 onTap: () {
 showDialog(
 context: context,
-builder: (_) => ClientCalcModal(
-cnyRate: _cnyRate,
-kztRate: _kztRate,
-chinaKzRateKzt: _chinaKzRateKzt,
-defaultCommPct: _defaultCommPct,
-minCommRub: _minCommRub,
-onCalculated: (total) => setState(() => _lastClientCalcRub = total),
+builder: (ctx) => ClientCalcModal(
+cnyRate: cnyRate,
+kztRate: kztRate,
+chinaKzRateKzt: chinaKzRateKzt,
+defaultCommPct: defaultCommPct,
+minCommRub: minCommRub,
+onCalculated: (total) => setState(() => lastClientCalcRub = total),
 ),
 );
 },
@@ -549,7 +540,7 @@ child: Text(
 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
 ),
 ),
-if (_lastClientCalcRub > 0)
+if (lastClientCalcRub > 0)
 Container(
 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
 decoration: BoxDecoration(
@@ -557,7 +548,7 @@ color: Colors.black.withOpacity(0.3),
 borderRadius: BorderRadius.circular(8),
 ),
 child: Text(
-'${AppConfig.formatMoney(_lastClientCalcRub)} ₽',
+'${AppConfig.formatMoney(lastClientCalcRub)} ₽',
 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
 ),
 ),
@@ -584,7 +575,7 @@ style: TextStyle(color: AppConfig.textSecondary, fontSize: 13),
 ),
 )
 else
-...filteredOrders.take(10).map(_orderTile),
+...filteredOrders.take(10).map(orderTile),
 ],
 );
 }
@@ -616,7 +607,7 @@ final arch = await SupabaseService.getRatesArchive();
 if (!mounted) return;
 showDialog(
 context: context,
-builder: () => AlertDialog(
+builder: (ctx) => AlertDialog(
 backgroundColor: AppConfig.cardDark,
 title: const Text('Архив курсов', style: TextStyle(color: Colors.white, fontSize: 16)),
 content: SizedBox(
@@ -626,8 +617,8 @@ child: arch.isEmpty
 ? const Center(child: Text('Архив пуст', style: TextStyle(color: AppConfig.textSecondary)))
 : ListView.builder(
 itemCount: arch.length,
-itemBuilder: (, i) {
-final r = arch[i];
+itemBuilder: (listCtx, idx) {
+final r = arch[idx];
 return ListTile(
 dense: true,
 title: Text('${r['rate_date']}', style: const TextStyle(color: Colors.white)),
@@ -640,7 +631,7 @@ style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12),
 ),
 ),
 actions: [
-TextButton(onPressed: () => Navigator.pop(context), child: const Text('Закрыть')),
+TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Закрыть')),
 ],
 ),
 );
@@ -655,7 +646,7 @@ style: TextStyle(color: AppConfig.gradStart, fontSize: 10, decoration: TextDecor
 ),
 );
 }
-Widget _calcBox(String label, TextEditingController ctrl, Function(double) onChanged) {
+Widget calcBox(String label, TextEditingController ctrl, Function(double) onChanged) {
 return TextField(
 controller: ctrl,
 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -674,8 +665,8 @@ border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: 
 ),
 );
 }
-Widget _orderTile(Map<String, dynamic> item) {
-final client = _clients.firstWhere(
+Widget orderTile(Map<String, dynamic> item) {
+final client = clients.firstWhere(
 (c) => c['id'].toString() == item['client_id']?.toString(),
 orElse: () => {'name': 'Без клиента'},
 );
@@ -683,7 +674,7 @@ final weight = ((item['weight_kg'] ?? 0) as num).toDouble();
 final locked = item['weight_locked'] == true;
 final rub = ((item['price_rub_fixed'] ?? 0) as num).toDouble();
 return GestureDetector(
-onTap: _isClientMode ? null : () => _openOrderModal(item),
+onTap: isClientMode ? null : () => openOrderModal(item),
 child: Container(
 margin: const EdgeInsets.only(bottom: 8),
 padding: const EdgeInsets.all(12),
@@ -732,16 +723,15 @@ style: const TextStyle(color: AppConfig.successGreen, fontSize: 11),
 ],
 ),
 ),
-if (!_isClientMode) const Icon(Icons.edit_outlined, color: AppConfig.textSecondary, size: 18),
+if (!isClientMode) const Icon(Icons.edit_outlined, color: AppConfig.textSecondary, size: 18),
 ],
 ),
 ),
 );
 }
-// ==================== 2. ЗАКУПКИ (2 УРОВНЯ) ====================
-Widget _buildPurchasesTab() {
-if (_openedPurchase != null) {
-return _buildSinglePurchaseScreen(_openedPurchase!);
+Widget buildPurchasesTab() {
+if (openedPurchase != null) {
+return buildSinglePurchaseScreen(openedPurchase!);
 }
 return ListView(
 padding: const EdgeInsets.all(14),
@@ -750,9 +740,9 @@ Row(
 mainAxisAlignment: MainAxisAlignment.spaceBetween,
 children: [
 const Text('Закупки (СП)', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-if (!_isClientMode)
+if (!isClientMode)
 InkWell(
-onTap: _showCreatePurchaseDialog,
+onTap: showCreatePurchaseDialog,
 borderRadius: BorderRadius.circular(10),
 child: Container(
 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -760,25 +750,27 @@ decoration: BoxDecoration(
 gradient: AppConfig.brandGradient,
 borderRadius: BorderRadius.circular(10),
 ),
-child: const Text('+ Новый закуп', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+child: const Text('+ Новый закуп',
+style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
 ),
 ),
 ],
 ),
 const SizedBox(height: 12),
-if (_purchases.isEmpty)
+if (purchases.isEmpty)
 Container(
 padding: const EdgeInsets.all(24),
 decoration: BoxDecoration(color: AppConfig.cardDark, borderRadius: BorderRadius.circular(14)),
 alignment: Alignment.center,
-child: const Text('Закупок пока нет — нажмите «+ Новый закуп»', style: TextStyle(color: AppConfig.textSecondary)),
+child: const Text('Закупок пока нет — нажмите «+ Новый закуп»',
+style: TextStyle(color: AppConfig.textSecondary)),
 )
 else
-..._purchases.map((p) {
-final pItems = _orders.where((o) => o['purchase_id'] == p['id']).toList();
-final totalWeight = pItems.fold(0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
+...purchases.map((p) {
+final pItems = orders.where((o) => o['purchase_id'] == p['id']).toList();
+final totalWeight = pItems.fold(0.0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
 return GestureDetector(
-onTap: () => setState(() => _openedPurchase = p),
+onTap: () => setState(() => openedPurchase = p),
 child: Container(
 margin: const EdgeInsets.only(bottom: 10),
 padding: const EdgeInsets.all(14),
@@ -811,12 +803,12 @@ style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12),
 ],
 );
 }
-void _showCreatePurchaseDialog() {
+void showCreatePurchaseDialog() {
 final titleCtrl = TextEditingController(text: 'СП-${48 + purchases.length}');
 String city = 'Костанай';
 showDialog(
 context: context,
-builder: () => StatefulBuilder(
+builder: (dialogCtx) => StatefulBuilder(
 builder: (ctx, setSt) => AlertDialog(
 backgroundColor: AppConfig.cardDark,
 title: const Text('Создание нового закупа', style: TextStyle(color: Colors.white, fontSize: 16)),
@@ -850,7 +842,7 @@ style: ElevatedButton.styleFrom(backgroundColor: AppConfig.gradStart),
 onPressed: () async {
 Navigator.pop(ctx);
 await SupabaseService.addPurchase({'title': titleCtrl.text.trim(), 'kz_city': city});
-await _loadAllData();
+await loadAllData();
 },
 child: const Text('Создать', style: TextStyle(color: Colors.white)),
 ),
@@ -859,9 +851,9 @@ child: const Text('Создать', style: TextStyle(color: Colors.white)),
 ),
 );
 }
-Widget _buildSinglePurchaseScreen(Map<String, dynamic> purchase) {
-final pItems = _orders.where((o) => o['purchase_id'] == purchase['id']).toList();
-final totalWeight = pItems.fold(0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
+Widget buildSinglePurchaseScreen(Map<String, dynamic> purchase) {
+final pItems = orders.where((o) => o['purchase_id'] == purchase['id']).toList();
+final totalWeight = pItems.fold(0.0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
 final vol = ((purchase['box_volume_m3'] ?? 0.06) as num).toDouble();
 final decl = (purchase['declared_value_rub'] ?? 3000) as int;
 final extra = ((purchase['extra_services_rub'] ?? 0) as num).toDouble();
@@ -873,7 +865,7 @@ Row(
 children: [
 IconButton(
 icon: const Icon(Icons.arrow_back, color: Colors.white),
-onPressed: () => setState(() => _openedPurchase = null),
+onPressed: () => setState(() => openedPurchase = null),
 ),
 Expanded(
 child: Text(
@@ -900,9 +892,9 @@ Text('Вес из товаров: ${totalWeight.toStringAsFixed(2)} кг · Об
 style: const TextStyle(color: Colors.white, fontSize: 12)),
 Text('Объявл. стоимость: $decl ₽ (страховка: $ins ₽) · Допуслуги: ${extra.toStringAsFixed(0)} ₽',
 style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12)),
-if (!_isClientMode)
+if (!isClientMode)
 TextButton.icon(
-onPressed: () => _editPurchaseParams(purchase),
+onPressed: () => editPurchaseParams(purchase),
 icon: const Icon(Icons.edit, size: 16, color: AppConfig.gradStart),
 label: const Text('Изменить объём, страховку и допуслуги',
 style: TextStyle(color: AppConfig.gradStart, fontSize: 12)),
@@ -914,11 +906,11 @@ const SizedBox(height: 12),
 Text('ТОВАРЫ ЗАКУПКИ (${pItems.length})',
 style: const TextStyle(color: AppConfig.textSecondary, fontSize: 11, fontWeight: FontWeight.bold)),
 const SizedBox(height: 8),
-...pItems.map((item) => _purchaseItemCard(item)),
+...pItems.map((item) => purchaseItemCard(item)),
 ],
 );
 }
-void _editPurchaseParams(Map<String, dynamic> purchase) {
+void editPurchaseParams(Map<String, dynamic> purchase) {
 final lCtrl = TextEditingController(text: (purchase['box_length_cm'] ?? 50).toString());
 final wCtrl = TextEditingController(text: (purchase['box_width_cm'] ?? 40).toString());
 final hCtrl = TextEditingController(text: (purchase['box_height_cm'] ?? 30).toString());
@@ -926,7 +918,7 @@ final declCtrl = TextEditingController(text: (purchase['declared_value_rub'] ?? 
 final extraCtrl = TextEditingController(text: (purchase['extra_services_rub'] ?? 0).toString());
 showDialog(
 context: context,
-builder: (_) => AlertDialog(
+builder: (ctx) => AlertDialog(
 backgroundColor: AppConfig.cardDark,
 title: const Text('Параметры коробки СП', style: TextStyle(color: Colors.white, fontSize: 16)),
 content: SingleChildScrollView(
@@ -935,22 +927,22 @@ mainAxisSize: MainAxisSize.min,
 children: [
 Row(
 children: [
-Expanded(child: _smallField('Длина см', lCtrl)),
+Expanded(child: smallField('Длина см', lCtrl)),
 const SizedBox(width: 6),
-Expanded(child: _smallField('Ширина см', wCtrl)),
+Expanded(child: smallField('Ширина см', wCtrl)),
 const SizedBox(width: 6),
-Expanded(child: _smallField('Высота см', hCtrl)),
+Expanded(child: smallField('Высота см', hCtrl)),
 ],
 ),
 const SizedBox(height: 10),
-_smallField('Объявл. стоимость (целое, от 3000 ₽)', declCtrl),
+smallField('Объявл. стоимость (целое, от 3000 ₽)', declCtrl),
 const SizedBox(height: 10),
-_smallField('Допуслуги (на всю СП, ₽)', extraCtrl),
+smallField('Допуслуги (на всю СП, ₽)', extraCtrl),
 ],
 ),
 ),
 actions: [
-TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
 ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: AppConfig.gradStart),
 onPressed: () async {
@@ -961,7 +953,7 @@ final volM3 = (l * w * h) / 1000000.0;
 int decl = int.tryParse(declCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 3000;
 if (decl < 3000) decl = 3000;
 final extra = double.tryParse(extraCtrl.text.replaceAll(',', '.')) ?? 0.0;
-Navigator.pop(context);
+Navigator.pop(ctx);
 await SupabaseService.updatePurchase(purchase['id'].toString(), {
 'box_length_cm': l,
 'box_width_cm': w,
@@ -970,7 +962,7 @@ await SupabaseService.updatePurchase(purchase['id'].toString(), {
 'declared_value_rub': decl,
 'extra_services_rub': extra,
 });
-await _loadAllData();
+await loadAllData();
 },
 child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
 ),
@@ -978,7 +970,7 @@ child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
 ),
 );
 }
-Widget _smallField(String label, TextEditingController ctrl) {
+Widget smallField(String label, TextEditingController ctrl) {
 return TextField(
 controller: ctrl,
 keyboardType: TextInputType.number,
@@ -991,7 +983,7 @@ fillColor: AppConfig.fieldDark,
 ),
 );
 }
-Widget _purchaseItemCard(Map<String, dynamic> item) {
+Widget purchaseItemCard(Map<String, dynamic> item) {
 final status = item['status']?.toString() ?? 'china_warehouse';
 final locked = item['weight_locked'] == true;
 final weight = ((item['weight_kg'] ?? 0) as num).toDouble();
@@ -1018,14 +1010,14 @@ mainAxisAlignment: MainAxisAlignment.spaceBetween,
 children: [
 Expanded(
 child: GestureDetector(
-onTap: _isClientMode ? null : () => _openOrderModal(item),
+onTap: isClientMode ? null : () => openOrderModal(item),
 child: Text(
 '${item['title_ru']} (${item['qty'] ?? 1} шт.)',
 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
 ),
 ),
 ),
-if (!_isClientMode)
+if (!isClientMode)
 IconButton(
 icon: Icon(locked ? Icons.lock : Icons.lock_open,
 color: locked ? AppConfig.warningAmber : AppConfig.textSecondary, size: 18),
@@ -1037,9 +1029,10 @@ await loadAllData();
 final wCtrl = TextEditingController(text: weight.toString());
 showDialog(
 context: context,
-builder: () => AlertDialog(
+builder: (ctx) => AlertDialog(
 backgroundColor: AppConfig.cardDark,
-title: const Text('Взвешивание в Костанае (кг)', style: TextStyle(color: Colors.white, fontSize: 15)),
+title: const Text('Взвешивание в Костанае (кг)',
+style: TextStyle(color: Colors.white, fontSize: 15)),
 content: TextField(
 controller: wCtrl,
 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -1051,13 +1044,13 @@ ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: AppConfig.gradStart),
 onPressed: () async {
 final w = double.tryParse(wCtrl.text.replaceAll(',', '.')) ?? weight;
-Navigator.pop(context);
+Navigator.pop(ctx);
 await SupabaseService.updateOrderItem(item['id'].toString(), {
 'weight_kg': w,
 'weight_locked': true,
 'status': 'kostanay_weighed',
 });
-await _loadAllData();
+await loadAllData();
 },
 child: const Text('Зафиксировать вес 🔒', style: TextStyle(color: Colors.white)),
 ),
@@ -1080,9 +1073,9 @@ return ChoiceChip(
 label: Text(e.value.split('.').first, style: const TextStyle(fontSize: 10)),
 selected: sel,
 selectedColor: AppConfig.gradStart,
-onSelected: () async {
+onSelected: (isSel) async {
 await SupabaseService.updateOrderItem(item['id'].toString(), {'status': e.key});
-await _loadAllData();
+await loadAllData();
 },
 );
 }).toList(),
@@ -1091,8 +1084,7 @@ await _loadAllData();
 ),
 );
 }
-// ==================== 3. КЛИЕНТЫ ====================
-Widget _buildClientsTab() {
+Widget buildClientsTab() {
 return ListView(
 padding: const EdgeInsets.all(14),
 children: [
@@ -1100,9 +1092,9 @@ Row(
 mainAxisAlignment: MainAxisAlignment.spaceBetween,
 children: [
 const Text('Клиенты', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-if (!_isClientMode)
+if (!isClientMode)
 InkWell(
-onTap: _showAddClientDialog,
+onTap: showAddClientDialog,
 borderRadius: BorderRadius.circular(10),
 child: Container(
 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1114,7 +1106,7 @@ style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)
 ],
 ),
 const SizedBox(height: 12),
-if (_clients.isEmpty)
+if (clients.isEmpty)
 Container(
 padding: const EdgeInsets.all(24),
 decoration: BoxDecoration(color: AppConfig.cardDark, borderRadius: BorderRadius.circular(14)),
@@ -1123,7 +1115,7 @@ child: const Text('Клиентов пока нет — нажмите «+ До�
 style: TextStyle(color: AppConfig.textSecondary)),
 )
 else
-..._clients.map((c) => Container(
+...clients.map((c) => Container(
 margin: const EdgeInsets.only(bottom: 8),
 padding: const EdgeInsets.all(12),
 decoration: BoxDecoration(
@@ -1134,11 +1126,13 @@ border: Border.all(color: AppConfig.borderDark),
 child: Column(
 crossAxisAlignment: CrossAxisAlignment.start,
 children: [
-Text('${c['name']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+Text('${c['name']}',
+style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
 if ((c['phone'] ?? '').toString().isNotEmpty)
 Text('Тел: ${c['phone']}', style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12)),
 if ((c['address'] ?? '').toString().isNotEmpty)
-Text('Адрес: ${c['address']}', style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12)),
+Text('Адрес: ${c['address']}',
+style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12)),
 ],
 ),
 )),
@@ -1151,32 +1145,32 @@ final phoneCtrl = TextEditingController();
 final addrCtrl = TextEditingController();
 showDialog(
 context: context,
-builder: () => AlertDialog(
+builder: (ctx) => AlertDialog(
 backgroundColor: AppConfig.cardDark,
 title: const Text('Новый клиент', style: TextStyle(color: Colors.white, fontSize: 16)),
 content: Column(
 mainAxisSize: MainAxisSize.min,
 children: [
-_smallField('ФИО клиента', nameCtrl),
+smallField('ФИО клиента', nameCtrl),
 const SizedBox(height: 8),
-_smallField('Телефон / WhatsApp / Telegram', phoneCtrl),
+smallField('Телефон / WhatsApp / Telegram', phoneCtrl),
 const SizedBox(height: 8),
-_smallField('Адрес / ПВЗ выдачи', addrCtrl),
+smallField('Адрес / ПВЗ выдачи', addrCtrl),
 ],
 ),
 actions: [
-TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
 ElevatedButton(
 style: ElevatedButton.styleFrom(backgroundColor: AppConfig.gradStart),
 onPressed: () async {
 if (nameCtrl.text.trim().isEmpty) return;
-Navigator.pop(context);
+Navigator.pop(ctx);
 await SupabaseService.addClient({
 'name': nameCtrl.text.trim(),
 'phone': phoneCtrl.text.trim(),
 'address': addrCtrl.text.trim(),
 });
-await _loadAllData();
+await loadAllData();
 },
 child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
 ),
@@ -1184,9 +1178,8 @@ child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
 ),
 );
 }
-// ==================== 4. СЧЕТА (АВТОРАСЧЁТ В РУБЛЯХ) ====================
-Widget _buildBillsTab() {
-if (_purchases.isEmpty || _clients.isEmpty) {
+Widget buildBillsTab() {
+if (purchases.isEmpty || clients.isEmpty) {
 return const Center(
 child: Padding(
 padding: EdgeInsets.all(20),
@@ -1198,26 +1191,26 @@ style: TextStyle(color: AppConfig.textSecondary),
 ),
 );
 }
-final purchase = _purchases.firstWhere(
-(p) => p['id'].toString() == _billPurchaseId,
-orElse: () => _purchases.first,
+final purchase = purchases.firstWhere(
+(p) => p['id'].toString() == billPurchaseId,
+orElse: () => purchases.first,
 );
-final client = _clients.firstWhere(
-(c) => c['id'].toString() == _billClientId,
-orElse: () => _clients.first,
+final client = clients.firstWhere(
+(c) => c['id'].toString() == billClientId,
+orElse: () => clients.first,
 );
-final allPurchaseItems = _orders.where((o) => o['purchase_id'] == purchase['id']).toList();
+final allPurchaseItems = orders.where((o) => o['purchase_id'] == purchase['id']).toList();
 final clientItems = allPurchaseItems.where((o) => o['client_id'] == client['id']).toList();
 final totalPurchaseWeight =
-allPurchaseItems.fold(0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
-final clientWeight = clientItems.fold(0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
+allPurchaseItems.fold(0.0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
+final clientWeight = clientItems.fold(0.0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
 final shareRatio = totalPurchaseWeight > 0 ? (clientWeight / totalPurchaseWeight) : 0.0;
-final buyoutRub = clientItems.fold(0, (sum, e) => sum + ((e['price_rub_fixed'] ?? 0) as num).toDouble());
+final buyoutRub = clientItems.fold(0.0, (sum, e) => sum + ((e['price_rub_fixed'] ?? 0) as num).toDouble());
 final unpaidBuyoutRub = clientItems
 .where((e) => e['is_paid_by_client'] != true)
-.fold(0, (sum, e) => sum + ((e['price_rub_fixed'] ?? 0) as num).toDouble());
-final chinaKzKzt = clientWeight * _chinaKzRateKzt;
-final chinaKzRub = chinaKzKzt * _kztRate;
+.fold(0.0, (sum, e) => sum + ((e['price_rub_fixed'] ?? 0) as num).toDouble());
+final chinaKzKzt = clientWeight * chinaKzRateKzt;
+final chinaKzRub = chinaKzKzt * kztRate;
 final city = purchase['kz_city']?.toString() ?? 'Костанай';
 final vol = ((purchase['box_volume_m3'] ?? 0.06) as num).toDouble();
 final decl = (purchase['declared_value_rub'] ?? 3000) as int;
@@ -1227,7 +1220,7 @@ final ins = AppConfig.calcLuchInsurance(decl);
 const smsFee = 20;
 final totalSpLuchRub = luchBase + ins + smsFee + extra;
 final clientLuchRub = totalSpLuchRub * shareRatio;
-final packRub = double.tryParse(_packRubCtrl.text.replaceAll(',', '.')) ?? 0.0;
+final packRub = double.tryParse(packRubCtrl.text.replaceAll(',', '.')) ?? 0.0;
 final grandTotalRub = unpaidBuyoutRub + chinaKzRub + clientLuchRub + packRub;
 final billText = 'Счёт по закупке ${purchase['title']} (${client['name']}):\n'
 '• Товаров: ${clientItems.length} шт., вес: ${clientWeight.toStringAsFixed(2)} кг\n'
@@ -1250,10 +1243,10 @@ value: purchase['id'].toString(),
 dropdownColor: AppConfig.cardDark,
 style: const TextStyle(color: Colors.white, fontSize: 13),
 decoration: InputDecoration(labelText: 'Закупка', filled: true, fillColor: AppConfig.cardDark),
-items: _purchases
+items: purchases
 .map((p) => DropdownMenuItem(value: p['id'].toString(), child: Text(p['title'].toString())))
 .toList(),
-onChanged: (v) => setState(() => _billPurchaseId = v),
+onChanged: (v) => setState(() => billPurchaseId = v),
 ),
 ),
 const SizedBox(width: 8),
@@ -1263,10 +1256,10 @@ value: client['id'].toString(),
 dropdownColor: AppConfig.cardDark,
 style: const TextStyle(color: Colors.white, fontSize: 13),
 decoration: InputDecoration(labelText: 'Клиент', filled: true, fillColor: AppConfig.cardDark),
-items: _clients
+items: clients
 .map((c) => DropdownMenuItem(value: c['id'].toString(), child: Text(c['name'].toString())))
 .toList(),
-onChanged: (v) => setState(() => _billClientId = v),
+onChanged: (v) => setState(() => billClientId = v),
 ),
 ),
 ],
@@ -1287,16 +1280,16 @@ style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSiz
 Text('Доля в общей коробке ${purchase['title']}: ${(shareRatio * 100).toStringAsFixed(1)}%',
 style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12)),
 const Divider(color: AppConfig.borderDark, height: 18),
-_billRow(
+billRow(
 'Выкуп товаров (${unpaidBuyoutRub > 0 ? "Не оплачен" : "Оплачен"})',
 '${AppConfig.formatMoney(buyoutRub)} ₽',
 ),
-_billRow(
+billRow(
 'Китай → $city (${chinaKzKzt.toStringAsFixed(0)} ₸)',
 '${AppConfig.formatMoney(chinaKzRub)} ₽',
 ),
-_billRow(
-'Доля $city → Стерлитамак (из $totalSpLuchRub ₽)',
+billRow(
+'Доля $city → Стерлитамак (из ${totalSpLuchRub.toStringAsFixed(0)} ₽)',
 '${AppConfig.formatMoney(clientLuchRub)} ₽',
 ),
 const SizedBox(height: 8),
@@ -1304,7 +1297,7 @@ TextField(
 controller: packRubCtrl,
 keyboardType: const TextInputType.numberWithOptions(decimal: true),
 style: const TextStyle(color: Colors.white, fontSize: 13),
-onChanged: () => setState(() {}),
+onChanged: (val) => setState(() {}),
 decoration: InputDecoration(
 labelText: 'Личная упаковка клиента в Стерлитамаке (₽)',
 filled: true,
@@ -1344,7 +1337,7 @@ style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
 ],
 );
 }
-Widget _billRow(String left, String right) {
+Widget billRow(String left, String right) {
 return Padding(
 padding: const EdgeInsets.symmetric(vertical: 4),
 child: Row(
@@ -1356,8 +1349,7 @@ Text(right, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w
 ),
 );
 }
-// ==================== 5. ЕЩЁ И НАСТРОЙКИ ====================
-Widget _buildMoreTab() {
+Widget buildMoreTab() {
 return ListView(
 padding: const EdgeInsets.all(14),
 children: [
@@ -1369,8 +1361,8 @@ tileColor: AppConfig.cardDark,
 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
 leading: const Icon(Icons.account_balance, color: AppConfig.gradStart),
 title: const Text('Открыть встроенный браузер РСХБ', style: TextStyle(color: Colors.white)),
-subtitle: Text(_rshbUrl, style: const TextStyle(color: AppConfig.textSecondary, fontSize: 11)),
-onTap: _openRshbBrowser,
+subtitle: Text(rshbUrl, style: const TextStyle(color: AppConfig.textSecondary, fontSize: 11)),
+onTap: openRshbBrowser,
 ),
 const SizedBox(height: 8),
 ListTile(
@@ -1378,7 +1370,7 @@ tileColor: AppConfig.cardDark,
 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
 leading: const Icon(Icons.open_in_browser, color: AppConfig.gradStart),
 title: const Text('Открыть РСХБ во внешнем браузере', style: TextStyle(color: Colors.white)),
-onTap: () => launchUrl(Uri.parse(_rshbUrl), mode: LaunchMode.externalApplication),
+onTap: () => launchUrl(Uri.parse(rshbUrl), mode: LaunchMode.externalApplication),
 ),
 ],
 );
