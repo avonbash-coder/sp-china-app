@@ -358,40 +358,40 @@ style: const TextStyle(color: Colors.white, fontSize: 13),
 decoration: _inputDeco('Вариант / SKU (размер, цвет)'),
 ),
 const SizedBox(height: 10),
-Row(
-children: [
-Expanded(
-child: TextField(
-controller: priceCnyCtrl,
-keyboardType: const TextInputType.numberWithOptions(decimal: true),
-style: const TextStyle(color: Colors.white, fontSize: 14),
-onChanged: () => setState(() {}),
-decoration: _inputDeco('Цена/шт (¥)'),
-),
-),
-const SizedBox(width: 8),
-SizedBox(
-width: 80,
-child: TextField(
-controller: qtyCtrl,
-keyboardType: TextInputType.number,
-style: const TextStyle(color: Colors.white, fontSize: 14),
-onChanged: () => setState(() {}),
-decoration: _inputDeco('Кол-во'),
-),
-),
-const SizedBox(width: 8),
-Expanded(
-child: TextField(
-controller: paidCnyCtrl,
-keyboardType: const TextInputType.numberWithOptions(decimal: true),
-style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-onChanged: () => setState(() {}),
-decoration: _inputDeco('Paid (¥)'),
-),
-),
-],
-),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _priceCnyCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      onChanged: (val) => setState(() {}),
+                      decoration: _inputDeco('Цена/шт (¥)'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 80,
+                    child: TextField(
+                      controller: _qtyCtrl,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      onChanged: (val) => setState(() {}),
+                      decoration: _inputDeco('Кол-во'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _paidCnyCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                      onChanged: (val) => setState(() {}),
+                      decoration: _inputDeco('Paid (¥)'),
+                    ),
+                  ),
+                ],
+              ),
 const SizedBox(height: 8),
 Container(
 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
