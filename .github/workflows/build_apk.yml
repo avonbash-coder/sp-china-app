@@ -24,9 +24,12 @@ jobs:
       - name: Initialize Android project files
         run: flutter create --org ru.sterlitamak.spchina --project-name sp_china .
 
-      - name: Update AndroidManifest permissions
+      - name: Configure Android SDK and permissions
         run: |
           sed -i 's/<application/    <uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.CAMERA"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 34/' android/app/build.gradle
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle
+          sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 34/' android/app/build.gradle
 
       - name: Get dependencies
         run: flutter pub get
