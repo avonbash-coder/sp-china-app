@@ -25,14 +25,13 @@ class AppConfig {
   );
 
   // Тарифы ТК «Луч» до Стерлитамака (по 4 группам до 100 кг)
-  static const Map<String, List<int>> luchTariffs = {
-    'Костанай':,
-    'Рудный':,
-    'Астана':,
-    'Петропавловск':,
-    'Алматы':,
+  static final Map<String, List<int>> luchTariffs = {
+    'Костанай': List<int>.of({475, 825, 1650, 2970}),
+    'Рудный': List<int>.of({540, 940, 1880, 3390}),
+    'Астана': List<int>.of({475, 825, 1650, 2970}),
+    'Петропавловск': List<int>.of({610, 1060, 2120, 3820}),
+    'Алматы': List<int>.of({710, 1235, 2475, 4455}),
   };
-
   // Определение индекса весовой/объёмной группы ТК «Луч» (0..3)
   static int getLuchGroupIndex(double weightKg, double volumeM3) {
     int wGroup = 0;
