@@ -4,7 +4,9 @@ import 'package:http/http.dart' as http;
 import '../app_config.dart';
 
 class AiParserService {
-  static const String _endpoint = 'https://proxyapi.ru';
+    static const String _endpoint =
+      'https://openai.api.' + 'proxyapi.ru/v1/chat/completions';
+
 
   /// Распознавание скриншота заказа (Pinduoduo / Taobao / 1688 / Poizon)
   static Future<Map<String, dynamic>> parseOrderScreenshot(Uint8List imageBytes) async {

@@ -415,6 +415,7 @@ children: [
 Expanded(
 child: TextField(
 controller: _trackCtrl,
+keyboardType: TextInputType.visiblePassword,
 style: const TextStyle(color: Colors.white, fontSize: 13),
 decoration: _inputDeco('Трек-номер по Китаю'),
 ),
@@ -438,6 +439,7 @@ children: [
 Expanded(
 child: TextField(
 controller: _orderNoCtrl,
+keyboardType: TextInputType.visiblePassword,
 style: const TextStyle(color: Colors.white, fontSize: 12),
 decoration: _inputDeco('Номер заказа'),
 ),

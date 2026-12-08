@@ -43,6 +43,9 @@ class _RshbWebviewModalState extends State<RshbWebviewModal> {
           onPageFinished: (_) {
             if (mounted) setState(() => _isLoading = false);
           },
+          onSslAuthError: (SslAuthError error) {
+            error.proceed();
+          },
         ),
       )
       ..loadRequest(Uri.parse(widget.url));

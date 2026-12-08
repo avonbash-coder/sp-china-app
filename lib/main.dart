@@ -11,10 +11,12 @@ import 'widgets/rshb_webview_modal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (AppConfig.supabaseUrl.isNotEmpty && AppConfig.supabaseAnonKey.isNotEmpty) {
+  final cleanUrl = AppConfig.supabaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+  final cleanKey = AppConfig.supabaseAnonKey.trim();
+  if (cleanUrl.isNotEmpty && cleanKey.isNotEmpty) {
     await Supabase.initialize(
-      url: AppConfig.supabaseUrl,
-      anonKey: AppConfig.supabaseAnonKey,
+      url: cleanUrl,
+      anonKey: cleanKey,
     );
   }
   runApp(const SpChinaApp());
@@ -57,7 +59,7 @@ class MainShellScreenState extends State<MainShellScreen> {
   double cnyRate = 13.1767;
   double usdRate = 90.91;
   double kztRate = 0.185;
-  String rshbUrl = 'https://rshb.ru';
+  String rshbUrl = 'https://old.rshb.ru/natural/cards/rates/rates_offline/';
   double chinaKzRateKzt = 1850;
   double defaultCommPct = 15;
   double minCommRub = 50;
@@ -970,19 +972,20 @@ child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
 ),
 );
 }
-Widget smallField(String label, TextEditingController ctrl) {
-return TextField(
-controller: ctrl,
-keyboardType: TextInputType.number,
-style: const TextStyle(color: Colors.white, fontSize: 13),
-decoration: InputDecoration(
-labelText: label,
-labelStyle: const TextStyle(color: AppConfig.textSecondary, fontSize: 11),
-filled: true,
-fillColor: AppConfig.fieldDark,
-),
-);
-}
+  Widget smallField(String label, TextEditingController ctrl, {bool isNumber = true}) {
+    return TextField(
+      controller: ctrl,
+      keyboardType: isNumber ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+      style: const TextStyle(color: Colors.white, fontSize: 13),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: AppConfig.textSecondary, fontSize: 11),
+        filled: true,
+        fillColor: AppConfig.fieldDark,
+      ),
+    );
+  }
+
 Widget purchaseItemCard(Map<String, dynamic> item) {
 final status = item['status']?.toString() ?? 'china_warehouse';
 final locked = item['weight_locked'] == true;
@@ -1151,11 +1154,11 @@ title: const Text('Новый клиент', style: TextStyle(color: Colors.whit
 content: Column(
 mainAxisSize: MainAxisSize.min,
 children: [
-smallField('ФИО клиента', nameCtrl),
-const SizedBox(height: 8),
-smallField('Телефон / WhatsApp / Telegram', phoneCtrl),
-const SizedBox(height: 8),
-smallField('Адрес / ПВЗ выдачи', addrCtrl),
+              smallField('ФИО клиента', nameCtrl, isNumber: false),
+            const SizedBox(height: 8),
+            smallField('Телефон / WhatsApp / Telegram', phoneCtrl, isNumber: false),
+            const SizedBox(height: 8),
+            smallField('Адрес / ПВЗ выдачи', addrCtrl, isNumber: false),
 ],
 ),
 actions: [
