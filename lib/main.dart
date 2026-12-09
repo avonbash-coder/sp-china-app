@@ -11,7 +11,11 @@ import 'widgets/rshb_webview_modal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final cleanUrl = AppConfig.supabaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+   final rawUrl = AppConfig.supabaseUrl.trim();
+  final uri = Uri.tryParse(rawUrl);
+  final cleanUrl = (uri != null && uri.host.isNotEmpty)
+      ? '${uri.scheme}://${uri.host}'
+      : rawUrl.replaceAll(RegExp(r'/+$'), '');
   final cleanKey = AppConfig.supabaseAnonKey.trim();
   if (cleanUrl.isNotEmpty && cleanKey.isNotEmpty) {
     await Supabase.initialize(
@@ -894,16 +898,77 @@ Text('Вес из товаров: ${totalWeight.toStringAsFixed(2)} кг · Об
 style: const TextStyle(color: Colors.white, fontSize: 12)),
 Text('Объявл. стоимость: $decl ₽ (страховка: $ins ₽) · Допуслуги: ${extra.toStringAsFixed(0)} ₽',
 style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12)),
-if (!isClientMode)
-TextButton.icon(
-onPressed: () => editPurchaseParams(purchase),
-icon: const Icon(Icons.edit, size: 16, color: AppConfig.gradStart),
-label: const Text('Изменить объём, страховку и допуслуги',
-style: TextStyle(color: AppConfig.gradStart, fontSize: 12)),
-),
-],
-),
-),
+            if (!isClientMode) ...[
+              TextButton.icon(
+                onPressed: () => editPurchaseParams(purchase),
+                icon: const Icon(Icons.edit, size: 16, color: AppConfig.gradStart),
+                label: const Text('Изменить объём, страховку и допуслуги',
+                    style: TextStyle(color: AppConfig.gradStart, fontSize: 12)),
+              ),
+              if (pItems.isNotEmpty) ...[
+                const Divider(color: AppConfig.borderDark, height: 16),
+                const Text(
+                  'МАССОВЫЙ СТАТУС ДЛЯ ВСЕХ ТОВАРОВ СП:',
+                  style: TextStyle(color: AppConfig.textSecondary, fontSize: 10, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: {
+                    'china_warehouse': '1. Склад Китая',
+                    'in_transit_kz': '2. В пути в РК',
+                    'kostanay_weighed': '3. В Костанае',
+                    'sent_luch': '4. В ТК «Луч»',
+                    'ready_pickup': '5. К выдаче',
+                  }.entries.map((e) {
+                    return ActionChip(
+                      backgroundColor: AppConfig.fieldDark,
+                      side: const BorderSide(color: AppConfig.borderDark),
+                      label: Text(e.value, style: const TextStyle(color: Colors.white, fontSize: 11)),
+                      onPressed: () async {
+                        final confirm = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            backgroundColor: AppConfig.cardDark,
+                            title: const Text('Массовое обновление', style: TextStyle(color: Colors.white, fontSize: 15)),
+                            content: Text(
+                              'Перевести все товары закупки (${pItems.length} шт.) в статус «${e.value}»?',
+                              style: const TextStyle(color: AppConfig.textSecondary, fontSize: 13),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Отмена'),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(backgroundColor: AppConfig.gradStart),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Применить ко всем', style: TextStyle(color: Colors.white)),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirm == true) {
+                          for (final item in pItems) {
+                            await SupabaseService.updateOrderItem(item['id'].toString(), {'status': e.key});
+                          }
+                          await loadAllData();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Статус «${e.value}» применён ко всем товарам (${pItems.length} шт.)')),
+                            );
+                          }
+                        }
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
 const SizedBox(height: 12),
 Text('ТОВАРЫ ЗАКУПКИ (${pItems.length})',
 style: const TextStyle(color: AppConfig.textSecondary, fontSize: 11, fontWeight: FontWeight.bold)),
@@ -1181,165 +1246,152 @@ child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
 ),
 );
 }
-Widget buildBillsTab() {
-if (purchases.isEmpty || clients.isEmpty) {
-return const Center(
-child: Padding(
-padding: EdgeInsets.all(20),
-child: Text(
-'Для авторасчёта счёта создайте хотя бы одного клиента, одну закупку и добавьте товар',
-textAlign: TextAlign.center,
-style: TextStyle(color: AppConfig.textSecondary),
-),
-),
-);
-}
-final purchase = purchases.firstWhere(
-(p) => p['id'].toString() == billPurchaseId,
-orElse: () => purchases.first,
-);
-final client = clients.firstWhere(
-(c) => c['id'].toString() == billClientId,
-orElse: () => clients.first,
-);
-final allPurchaseItems = orders.where((o) => o['purchase_id'] == purchase['id']).toList();
-final clientItems = allPurchaseItems.where((o) => o['client_id'] == client['id']).toList();
-final totalPurchaseWeight =
-allPurchaseItems.fold(0.0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
-final clientWeight = clientItems.fold(0.0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
-final shareRatio = totalPurchaseWeight > 0 ? (clientWeight / totalPurchaseWeight) : 0.0;
-final buyoutRub = clientItems.fold(0.0, (sum, e) => sum + ((e['price_rub_fixed'] ?? 0) as num).toDouble());
-final unpaidBuyoutRub = clientItems
-.where((e) => e['is_paid_by_client'] != true)
-.fold(0.0, (sum, e) => sum + ((e['price_rub_fixed'] ?? 0) as num).toDouble());
-final chinaKzKzt = clientWeight * chinaKzRateKzt;
-final chinaKzRub = chinaKzKzt * kztRate;
-final city = purchase['kz_city']?.toString() ?? 'Костанай';
-final vol = ((purchase['box_volume_m3'] ?? 0.06) as num).toDouble();
-final decl = (purchase['declared_value_rub'] ?? 3000) as int;
-final extra = ((purchase['extra_services_rub'] ?? 0) as num).toDouble();
-final luchBase = AppConfig.getLuchBasePrice(city, totalPurchaseWeight, vol);
-final ins = AppConfig.calcLuchInsurance(decl);
-const smsFee = 20;
-final totalSpLuchRub = luchBase + ins + smsFee + extra;
-final clientLuchRub = totalSpLuchRub * shareRatio;
-final packRub = double.tryParse(packRubCtrl.text.replaceAll(',', '.')) ?? 0.0;
-final grandTotalRub = unpaidBuyoutRub + chinaKzRub + clientLuchRub + packRub;
-final billText = 'Счёт по закупке ${purchase['title']} (${client['name']}):\n'
-'• Товаров: ${clientItems.length} шт., вес: ${clientWeight.toStringAsFixed(2)} кг\n'
-'• Выкуп товаров в Китае: ${AppConfig.formatMoney(buyoutRub)} ₽ (${unpaidBuyoutRub > 0 ? "к оплате ${AppConfig.formatMoney(unpaidBuyoutRub)} ₽" : "Оплачен"})\n'
-'• Доставка Китай → $city: ${chinaKzKzt.toStringAsFixed(0)} ₸ (${AppConfig.formatMoney(chinaKzRub)} ₽)\n'
-'• Доля доставки $city → Стерлитамак (${(shareRatio * 100).toStringAsFixed(1)}%): ${AppConfig.formatMoney(clientLuchRub)} ₽\n'
-'• Индивидуальная упаковка: ${AppConfig.formatMoney(packRub)} ₽\n'
-'ИТОГО К ОПЛАТЕ: ${AppConfig.formatMoney(grandTotalRub)} ₽';
-return ListView(
-padding: const EdgeInsets.all(14),
-children: [
-const Text('Счёт клиенту (авторасчёт)',
-style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-const SizedBox(height: 10),
-Row(
-children: [
-Expanded(
-child: DropdownButtonFormField(
-value: purchase['id'].toString(),
-dropdownColor: AppConfig.cardDark,
-style: const TextStyle(color: Colors.white, fontSize: 13),
-decoration: InputDecoration(labelText: 'Закупка', filled: true, fillColor: AppConfig.cardDark),
-items: purchases
-.map((p) => DropdownMenuItem(value: p['id'].toString(), child: Text(p['title'].toString())))
-.toList(),
-onChanged: (v) => setState(() => billPurchaseId = v),
-),
-),
-const SizedBox(width: 8),
-Expanded(
-child: DropdownButtonFormField(
-value: client['id'].toString(),
-dropdownColor: AppConfig.cardDark,
-style: const TextStyle(color: Colors.white, fontSize: 13),
-decoration: InputDecoration(labelText: 'Клиент', filled: true, fillColor: AppConfig.cardDark),
-items: clients
-.map((c) => DropdownMenuItem(value: c['id'].toString(), child: Text(c['name'].toString())))
-.toList(),
-onChanged: (v) => setState(() => billClientId = v),
-),
-),
-],
-),
-const SizedBox(height: 12),
-Container(
-padding: const EdgeInsets.all(14),
-decoration: BoxDecoration(
-color: AppConfig.cardDark,
-borderRadius: BorderRadius.circular(14),
-border: Border.all(color: AppConfig.borderDark),
-),
-child: Column(
-crossAxisAlignment: CrossAxisAlignment.start,
-children: [
-Text('Позиции клиента: ${clientItems.length} шт. · Вес: ${clientWeight.toStringAsFixed(2)} кг',
-style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-Text('Доля в общей коробке ${purchase['title']}: ${(shareRatio * 100).toStringAsFixed(1)}%',
-style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12)),
-const Divider(color: AppConfig.borderDark, height: 18),
-billRow(
-'Выкуп товаров (${unpaidBuyoutRub > 0 ? "Не оплачен" : "Оплачен"})',
-'${AppConfig.formatMoney(buyoutRub)} ₽',
-),
-billRow(
-'Китай → $city (${chinaKzKzt.toStringAsFixed(0)} ₸)',
-'${AppConfig.formatMoney(chinaKzRub)} ₽',
-),
-billRow(
-'Доля $city → Стерлитамак (из ${totalSpLuchRub.toStringAsFixed(0)} ₽)',
-'${AppConfig.formatMoney(clientLuchRub)} ₽',
-),
-const SizedBox(height: 8),
-TextField(
-controller: packRubCtrl,
-keyboardType: const TextInputType.numberWithOptions(decimal: true),
-style: const TextStyle(color: Colors.white, fontSize: 13),
-onChanged: (val) => setState(() {}),
-decoration: InputDecoration(
-labelText: 'Личная упаковка клиента в Стерлитамаке (₽)',
-filled: true,
-fillColor: AppConfig.fieldDark,
-),
-),
-const Divider(color: AppConfig.borderDark, height: 20),
-Row(
-mainAxisAlignment: MainAxisAlignment.spaceBetween,
-children: [
-const Text('ИТОГО К ОПЛАТЕ:',
-style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-Text('${AppConfig.formatMoney(grandTotalRub)} ₽',
-style: const TextStyle(color: AppConfig.gradStart, fontWeight: FontWeight.bold, fontSize: 19)),
-],
-),
-const SizedBox(height: 12),
-InkWell(
-onTap: () {
-Clipboard.setData(ClipboardData(text: billText));
-ScaffoldMessenger.of(context).showSnackBar(
-const SnackBar(content: Text('Счёт скопирован для отправки клиенту')),
-);
-},
-borderRadius: BorderRadius.circular(12),
-child: Container(
-padding: const EdgeInsets.symmetric(vertical: 13),
-decoration: BoxDecoration(gradient: AppConfig.brandGradient, borderRadius: BorderRadius.circular(12)),
-alignment: Alignment.center,
-child: const Text('Скопировать счёт для клиента',
-style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-),
-),
-],
-),
-),
-],
-);
-}
+  Widget buildBillsTab() {
+    if (purchases.isEmpty || clients.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(20),
+          child: Text(
+            'Для авторасчёта счёта создайте хотя бы одного клиента, одну закупку и добавьте товар',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppConfig.textSecondary),
+          ),
+        ),
+      );
+    }
+    final purchase = purchases.firstWhere(
+      (p) => p['id'].toString() == billPurchaseId,
+      orElse: () => purchases.first,
+    );
+    final client = clients.firstWhere(
+      (c) => c['id'].toString() == billClientId,
+      orElse: () => clients.first,
+    );
+    final allPurchaseItems = orders.where((o) => o['purchase_id'] == purchase['id']).toList();
+    final clientItems = allPurchaseItems.where((o) => o['client_id'] == client['id']).toList();
+    final totalPurchaseWeight =
+        allPurchaseItems.fold(0.0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
+    final clientWeight = clientItems.fold(0.0, (sum, e) => sum + ((e['weight_kg'] ?? 0) as num).toDouble());
+    final shareRatio = totalPurchaseWeight > 0 ? (clientWeight / totalPurchaseWeight) : 0.0;
+    final buyoutRub = clientItems.fold(0.0, (sum, e) => sum + ((e['price_rub_fixed'] ?? 0) as num).toDouble());
+    final unpaidBuyoutRub = clientItems
+        .where((e) => e['is_paid_by_client'] != true)
+        .fold(0.0, (sum, e) => sum + ((e['price_rub_fixed'] ?? 0) as num).toDouble());
+    final chinaKzKzt = clientWeight * chinaKzRateKzt;
+    final chinaKzRub = chinaKzKzt * kztRate;
+    final city = purchase['kz_city']?.toString() ?? 'Костанай';
+    final vol = ((purchase['box_volume_m3'] ?? 0.06) as num).toDouble();
+    final decl = (purchase['declared_value_rub'] ?? 3000) as int;
+    final extra = ((purchase['extra_services_rub'] ?? 0) as num).toDouble();
+    final luchBase = AppConfig.getLuchBasePrice(city, totalPurchaseWeight, vol);
+    final ins = AppConfig.calcLuchInsurance(decl);
+    const smsFee = 20;
+    final totalSpLuchRub = luchBase + ins + smsFee + extra;
+    final clientLuchRub = totalSpLuchRub * shareRatio;
+    final grandTotalRub = unpaidBuyoutRub + chinaKzRub + clientLuchRub;
+    final billText = 'Счёт по закупке ${purchase['title']} (${client['name']}):\n'
+        '• Товаров: ${clientItems.length} шт., вес: ${clientWeight.toStringAsFixed(2)} кг\n'
+        '• Выкуп товаров в Китае: ${AppConfig.formatMoney(buyoutRub)} ₽ (${unpaidBuyoutRub > 0 ? "к оплате ${AppConfig.formatMoney(unpaidBuyoutRub)} ₽" : "Оплачен"})\n'
+        '• Доставка Китай → $city: ${chinaKzKzt.toStringAsFixed(0)} ₸ (${AppConfig.formatMoney(chinaKzRub)} ₽)\n'
+        '• Доля доставки $city → Стерлитамак (${(shareRatio * 100).toStringAsFixed(1)}%): ${AppConfig.formatMoney(clientLuchRub)} ₽\n'
+        'ИТОГО К ОПЛАТЕ: ${AppConfig.formatMoney(grandTotalRub)} ₽';
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        const Text('Счёт клиенту (авторасчёт)',
+            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField(
+                value: purchase['id'].toString(),
+                dropdownColor: AppConfig.cardDark,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+                decoration: InputDecoration(labelText: 'Закупка', filled: true, fillColor: AppConfig.cardDark),
+                items: purchases
+                    .map((p) => DropdownMenuItem(value: p['id'].toString(), child: Text(p['title'].toString())))
+                    .toList(),
+                onChanged: (v) => setState(() => billPurchaseId = v),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: DropdownButtonFormField(
+                value: client['id'].toString(),
+                dropdownColor: AppConfig.cardDark,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+                decoration: InputDecoration(labelText: 'Клиент', filled: true, fillColor: AppConfig.cardDark),
+                items: clients
+                    .map((c) => DropdownMenuItem(value: c['id'].toString(), child: Text(c['name'].toString())))
+                    .toList(),
+                onChanged: (v) => setState(() => billClientId = v),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppConfig.cardDark,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppConfig.borderDark),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Позиции клиента: ${clientItems.length} шт. · Вес: ${clientWeight.toStringAsFixed(2)} кг',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+              Text('Доля в общей коробке ${purchase['title']}: ${(shareRatio * 100).toStringAsFixed(1)}%',
+                  style: const TextStyle(color: AppConfig.textSecondary, fontSize: 12)),
+              const Divider(color: AppConfig.borderDark, height: 18),
+              billRow(
+                'Выкуп товаров (${unpaidBuyoutRub > 0 ? "Не оплачен" : "Оплачен"})',
+                '${AppConfig.formatMoney(buyoutRub)} ₽',
+              ),
+              billRow(
+                'Китай → $city (${chinaKzKzt.toStringAsFixed(0)} ₸)',
+                '${AppConfig.formatMoney(chinaKzRub)} ₽',
+              ),
+              billRow(
+                'Доля $city → Стерлитамак (из ${totalSpLuchRub.toStringAsFixed(0)} ₽)',
+                '${AppConfig.formatMoney(clientLuchRub)} ₽',
+              ),
+              const Divider(color: AppConfig.borderDark, height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('ИТОГО К ОПЛАТЕ:',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                  Text('${AppConfig.formatMoney(grandTotalRub)} ₽',
+                      style: const TextStyle(color: AppConfig.gradStart, fontWeight: FontWeight.bold, fontSize: 19)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: billText));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Счёт скопирован для отправки клиенту')),
+                  );
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  decoration: BoxDecoration(gradient: AppConfig.brandGradient, borderRadius: BorderRadius.circular(12)),
+                  alignment: Alignment.center,
+                  child: const Text('Скопировать счёт для клиента',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
 Widget billRow(String left, String right) {
 return Padding(
 padding: const EdgeInsets.symmetric(vertical: 4),
