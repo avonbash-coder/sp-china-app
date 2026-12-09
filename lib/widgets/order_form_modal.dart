@@ -146,6 +146,40 @@ class _OrderFormModalState extends State<OrderFormModal> {
       if (mounted) setState(() => _isParsing = false);
     }
   }
+  Future<void> _pickAndParseReceipt() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+    if (picked == null) return;
+
+    setState(() {
+      _isParsing = true;
+      _aiStatusMsg = 'ИИ распознаёт банковский чек (РСХБ / СБП / Alipay)...';
+    });
+
+    try {
+      final Uint8List bytes = await picked.readAsBytes();
+      final parsed = await AiParserService.parseReceiptScreenshot(bytes);
+
+      final amountRub = (parsed['amount_rub'] ?? 0).toString();
+      final mask = (parsed['card_mask'] ?? '').toString();
+      final opId = (parsed['operation_id'] ?? '').toString();
+      final time = (parsed['receipt_time'] ?? '').toString();
+
+      if (!mounted) return;
+      setState(() {
+        if (mask.isNotEmpty) _cardMask = mask;
+        _aiStatusMsg =
+            '✅ Чек распознан: $amountRub ₽${mask.isNotEmpty ? " · карта *$mask" : ""}${time.isNotEmpty ? " · $time" : ""}${opId.isNotEmpty ? " (№$opId)" : ""}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _aiStatusMsg = '❌ Ошибка распознавания чека: $e';
+      });
+    } finally {
+      if (mounted) setState(() => _isParsing = false);
+    }
+  }
 
   Future<void> _saveOrder() async {
     if (_titleRuCtrl.text.trim().isEmpty) {
@@ -242,8 +276,8 @@ class _OrderFormModalState extends State<OrderFormModal> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              InkWell(
+              const SizedBox(height: 8), 
+                            InkWell(
                 onTap: _isParsing ? null : _pickAndParseScreenshot,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
@@ -260,23 +294,51 @@ class _OrderFormModalState extends State<OrderFormModal> {
                         const SizedBox(
                           width: 18,
                           height: 18,
-child: CircularProgressIndicator(strokeWidth: 2, color: AppConfig.gradStart),
-)
-else
-const Icon(Icons.document_scanner_outlined, color: AppConfig.gradStart),
-const SizedBox(width: 10),
-Flexible(
-child: Text(
-_isParsing
-? 'ИИ распознаёт скриншот...'
-: 'Загрузить скриншот Pinduoduo / 1688 (ИИ-заполнение)',
-style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
-),
-),
-],
-),
-),
-),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppConfig.gradStart),
+                        )
+                      else
+                        const Icon(Icons.document_scanner_outlined, color: AppConfig.gradStart),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          _isParsing
+                              ? 'ИИ распознаёт скриншот...'
+                              : '1. Скриншот заказа Pinduoduo / 1688 (ИИ)',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: _isParsing ? null : _pickAndParseReceipt,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: AppConfig.fieldDark,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppConfig.borderDark),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.receipt_long_outlined, color: AppConfig.successGreen, size: 20),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          _cardMask.isNotEmpty
+                              ? '2. Чек оплаты (карта *$_cardMask) · Загрузить другой'
+                              : '2. Загрузить скриншот чека (РСХБ / СБП / Alipay)',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
 if (_aiStatusMsg != null) ...[
 const SizedBox(height: 8),
 Text(
