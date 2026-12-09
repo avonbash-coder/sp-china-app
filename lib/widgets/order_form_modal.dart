@@ -133,9 +133,10 @@ class _OrderFormModalState extends State<OrderFormModal> {
         _trackCtrl.text = (parsed['china_track'] ?? '').toString();
         _orderTimeLocal = (parsed['order_time_local'] ?? '').toString();
         _cardMask = (parsed['card_mask'] ?? '').toString();
+        _        final engine = (parsed['_engine'] ?? '').toString();
         _aiStatusMsg = isDup
-            ? '⚠️ Внимание: заказ № $orderNo уже есть в базе!'
-            : '✅ Распознано со скриншота · Дублей не найдено';
+            ? '⚠️ Внимание: заказ № $orderNo уже есть в базе! ($engine)'
+            : '✅ Распознано ($engine) · Дублей не найдено';
       });
     } catch (e) {
       if (!mounted) return;
@@ -169,8 +170,8 @@ class _OrderFormModalState extends State<OrderFormModal> {
       setState(() {
         if (mask.isNotEmpty) _cardMask = mask;
         _aiStatusMsg =
-            '✅ Чек распознан: $amountRub ₽${mask.isNotEmpty ? " · карта *$mask" : ""}${time.isNotEmpty ? " · $time" : ""}${opId.isNotEmpty ? " (№$opId)" : ""}';
-      });
+            '✅ Чек распознан (${parsed['_engine'] ?? ''}): $amountRub ₽${mask.isNotEmpty ? " · карта *$mask" : ""}${time.isNotEmpty ? " · $time" : ""}${opId.isNotEmpty ? " (№$opId)" : ""}';
+ });
     } catch (e) {
       if (!mounted) return;
       setState(() {

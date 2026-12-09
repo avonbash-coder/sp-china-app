@@ -5,14 +5,14 @@ import '../app_config.dart';
 
 class AiParserService {
   static const String _zaiEndpoint =
-      'https://api.z.ai/api/paas/v4/chat/completions';
+      'https://z.ai';
   static const String _proxyEndpoint =
       'https://openai.api.' + 'proxyapi.ru/v1/chat/completions';
 
-  /// Универсальный запрос: сначала пробует бесплатный Z.ai, при сбое — платный ProxyAPI
-  static Future<String> _requestVisionJson(
+  /// Возвращает (jsonString, engineInfo)
+  static Future<(String, String)> _requestVisionJson(
       String base64Img, String prompt) async {
-    String? zaiError;
+    String zaiFailReason = 'ключ ZAI_API_KEY пустой';
 
     // 1. Попытка через бесплатный Z.ai (glm-4.6v-flash)
     if (AppConfig.zaiApiKey.isNotEmpty) {
@@ -41,25 +41,26 @@ class AiParserService {
                 ]
               }),
             )
-            .timeout(const Duration(seconds: 25));
+            .timeout(const Duration(seconds: 30));
 
         if (response.statusCode == 200) {
           final decoded = jsonDecode(utf8.decode(response.bodyBytes));
           String content =
               decoded['choices'][0]['message']['content'] ?? '{}';
-          return content.replaceAll('```json', '').replaceAll('```', '').trim();
+          final clean =
+              content.replaceAll('```json', '').replaceAll('```', '').trim();
+          return (clean, 'Z.ai бесплатно');
         } else {
-          zaiError = 'Z.ai (${response.statusCode}): ${response.body}';
+          zaiFailReason = 'Z.ai код ${response.statusCode}: ${response.body}';
         }
       } catch (e) {
-        zaiError = 'Z.ai exception: $e';
+        zaiFailReason = 'сбой Z.ai: $e';
       }
     }
 
     // 2. Резерв через платный ProxyAPI (gpt-4o-mini)
     if (AppConfig.proxyApiKey.isEmpty) {
-      throw Exception(zaiError ??
-          'Не заданы ни ZAI_API_KEY, ни PROXY_API_KEY в GitHub Secrets');
+      throw Exception('Ошибка распознавания ($zaiFailReason), резервный ключ пуст');
     }
 
     final response = await http.post(
@@ -88,12 +89,13 @@ class AiParserService {
 
     if (response.statusCode != 200) {
       throw Exception(
-          'Ошибка распознавания (Z.ai: $zaiError | ProxyAPI ${response.statusCode}: ${response.body})');
+          'Ошибка ($zaiFailReason | ProxyAPI ${response.statusCode}: ${response.body})');
     }
 
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     String content = decoded['choices'][0]['message']['content'] ?? '{}';
-    return content.replaceAll('```json', '').replaceAll('```', '').trim();
+    final clean = content.replaceAll('```json', '').replaceAll('```', '').trim();
+    return (clean, 'ProxyAPI платно — $zaiFailReason');
   }
 
   /// Распознавание скриншота заказа (Pinduoduo / Taobao / 1688 / Poizon)
@@ -124,8 +126,9 @@ class AiParserService {
 3. paid_cny — итоговая фактически оплаченная сумма со скидкой (Paid / 实付款).
 ''';
 
-    final content = await _requestVisionJson(base64Img, prompt);
+    final (content, engineInfo) = await _requestVisionJson(base64Img, prompt);
     final Map<String, dynamic> data = jsonDecode(content);
+    data['_engine'] = engineInfo;
 
     // Конвертация времени Пекина (UTC+8) в местное время Стерлитамака (UTC+5)
     final beijingStr = (data['order_time_beijing'] ?? '').toString();
@@ -163,8 +166,9 @@ class AiParserService {
 2. Если поле не найдено — оставь "" или 0.
 ''';
 
-    final content = await _requestVisionJson(base64Img, prompt);
-    return jsonDecode(content);
+    final (content, engineInfo) = await _requestVisionJson(base64Img, prompt);
+    final Map<String, dynamic> data = jsonDecode(content);
+    data['_engine'] = engineInfo;
+    return data;
   }
-
 }
