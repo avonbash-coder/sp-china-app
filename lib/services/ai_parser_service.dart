@@ -144,23 +144,27 @@ class AiParserService {
     return data;
   }
 
-  /// Распознавание банковского чека оплаты (РСХБ / Alipay)
+  /// Распознавание банковского чека оплаты (РСХБ / СБП / Alipay)
   static Future<Map<String, dynamic>> parseReceiptScreenshot(
       Uint8List imageBytes) async {
     final base64Img = base64Encode(imageBytes);
 
     const prompt = '''
-Извлеки данные банковского чека (РСХБ / СБП / Alipay) в строгий JSON:
+Извлеки данные банковского чека (РСХБ / СБП / Alipay) в строгий JSON без markdown:
 {
   "amount_rub": 0.0,
-  "card_mask": "4 цифры карты",
-  "operation_id": "Номер документа / ID операции",
-  "receipt_time": "DD.MM.YYYY HH:MM"
+  "amount_cny": 0.0,
+  "card_mask": "Последние 4 цифры карты (например из 626304******1810 взять 1810)",
+  "operation_id": "Идентификатор операции / номер документа",
+  "receipt_time": "DD.MM.YYYY HH:MM:SS"
 }
-Если поле не найдено — оставь "" или 0.
+Правила:
+1. В чеках РСХБ вверху может быть сумма в юанях (- 18,79 ¥), а внизу строка "Сумма операции в валюте счёта" (например 247.54) — в amount_rub записывай ИМЕННО сумму в рублях (в валюте счёта), а в amount_cny сумму в юанях.
+2. Если поле не найдено — оставь "" или 0.
 ''';
 
     final content = await _requestVisionJson(base64Img, prompt);
     return jsonDecode(content);
   }
+
 }
