@@ -5,6 +5,7 @@ class AppConfig {
   static const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
   static const String proxyApiKey = String.fromEnvironment('PROXY_API_KEY');
+  static const String zaiApiKey = String.fromEnvironment('ZAI_API_KEY', defaultValue: '');
 
   // Фирменная тёмная палитра (без белого и синего)
   static const Color bgDark = Color(0xFF0F0F13);

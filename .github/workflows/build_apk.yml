@@ -1,9 +1,14 @@
-name: Build SP China APK
+name: Build SP China APK and Web
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
   build:
@@ -44,11 +49,25 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Build Web for GitHub Pages
+        run: >
+          flutter build web --release --base-href "/sp-china-app/"
+          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+          --dart-define=ZAI_API_KEY=${{ secrets.ZAI_API_KEY }}
+          --dart-define=PROXY_API_KEY=${{ secrets.PROXY_API_KEY }}
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
       - name: Build Release APK
         run: >
           flutter build apk --release
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+          --dart-define=ZAI_API_KEY=${{ secrets.ZAI_API_KEY }}
           --dart-define=PROXY_API_KEY=${{ secrets.PROXY_API_KEY }}
 
       - name: Upload APK artifact
@@ -56,3 +75,14 @@ jobs:
         with:
           name: sp-china-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
