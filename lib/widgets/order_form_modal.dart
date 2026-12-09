@@ -133,7 +133,7 @@ class _OrderFormModalState extends State<OrderFormModal> {
         _trackCtrl.text = (parsed['china_track'] ?? '').toString();
         _orderTimeLocal = (parsed['order_time_local'] ?? '').toString();
         _cardMask = (parsed['card_mask'] ?? '').toString();
-        _        final engine = (parsed['_engine'] ?? '').toString();
+                final engine = (parsed['_engine'] ?? '').toString();
         _aiStatusMsg = isDup
             ? '⚠️ Внимание: заказ № $orderNo уже есть в базе! ($engine)'
             : '✅ Распознано ($engine) · Дублей не найдено';
