@@ -4,8 +4,8 @@ import 'package:http/http.dart' as http;
 import '../app_config.dart';
 
 class AiParserService {
-  static const String _zaiEndpoint =
-      'https://z.ai';
+    static const String _zaiEndpoint =
+      'https://api.z.' + 'ai/api/paas/v4/chat/completions';
   static const String _proxyEndpoint =
       'https://openai.api.' + 'proxyapi.ru/v1/chat/completions';
 
